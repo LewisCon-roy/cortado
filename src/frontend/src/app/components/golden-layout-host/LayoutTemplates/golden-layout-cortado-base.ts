@@ -14,8 +14,10 @@ import { ModelPerformanceComponent } from '../../performance/performance.compone
 import { VariantPerformanceComponent } from '../../variant-performance/variant-performance.component';
 import { ConformanceTabComponent } from '../../conformance-tab/conformance-tab.component';
 // TODO add Root cause analysis component
+// import { RCAComponent } from '../../rca-tab/rca.component';
 import { LpmMetricsTabComponent } from '../../lpm-explorer/lpm-metrics-tab/lpm-metrics-tab.component';
 import { environment } from '../../../../environments/environment';
+import { RCAComponent } from '../../rca-tab/rca.component';
 
 let addLpmFeatures = environment.showLpms;
 
@@ -152,8 +154,8 @@ export const baseLayout: LayoutConfig = {
                 isClosable: false,
                 reorderEnabled: true,
                 title: 'Root Cause Analysis',
-                id: ConformanceTabComponent.componentName,
-                componentType: ConformanceTabComponent.componentName,
+                id: RCAComponent.componentName,
+                componentType: RCAComponent.componentName,
                 componentState: { cssParentClass: 'info-box-stack' },
               } as ComponentItemConfig,
               ...(addLpmFeatures
