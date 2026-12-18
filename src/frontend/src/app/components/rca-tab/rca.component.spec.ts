@@ -1,19 +1,19 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { VariantPerformanceComponent } from './variant-performance.component';
+import { RCAComponent } from './rca.component';
 
-describe('VariantPerformanceComponent', () => {
-  let component: VariantPerformanceComponent;
-  let fixture: ComponentFixture<VariantPerformanceComponent>;
+describe('RCAComponent', () => {
+  let component: RCAComponent;
+  let fixture: ComponentFixture<RCAComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [VariantPerformanceComponent],
+      declarations: [RCAComponent],
     }).compileComponents();
   });
 
   beforeEach(() => {
-    fixture = TestBed.createComponent(VariantPerformanceComponent);
+    fixture = TestBed.createComponent(RCAComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

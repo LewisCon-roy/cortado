@@ -22,7 +22,7 @@ import { VariantViewModeService } from 'src/app/services/viewModeServices/varian
   templateUrl: './rca.component.html',
   styleUrls: ['./rca.component.scss'],
 })
-export class VariantPerformanceComponent
+export class RCAComponent
   extends LayoutChangeDirective
   implements OnInit, AfterViewInit, OnDestroy
 {
