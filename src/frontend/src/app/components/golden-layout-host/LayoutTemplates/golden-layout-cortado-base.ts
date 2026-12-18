@@ -13,6 +13,7 @@ import { ActivityOverviewComponent } from '../../activity-overview/activity-over
 import { ModelPerformanceComponent } from '../../performance/performance.component';
 import { VariantPerformanceComponent } from '../../variant-performance/variant-performance.component';
 import { ConformanceTabComponent } from '../../conformance-tab/conformance-tab.component';
+// TODO add Root cause analysis component
 import { LpmMetricsTabComponent } from '../../lpm-explorer/lpm-metrics-tab/lpm-metrics-tab.component';
 import { environment } from '../../../../environments/environment';
 
@@ -138,6 +139,19 @@ export const baseLayout: LayoutConfig = {
                 isClosable: false,
                 reorderEnabled: true,
                 title: 'Conformance',
+                id: ConformanceTabComponent.componentName,
+                componentType: ConformanceTabComponent.componentName,
+                componentState: { cssParentClass: 'info-box-stack' },
+              } as ComponentItemConfig,
+              {
+                type: 'component',
+                header: {
+                  show: false,
+                },
+                width: 38.197,
+                isClosable: false,
+                reorderEnabled: true,
+                title: 'Root Cause Analysis',
                 id: ConformanceTabComponent.componentName,
                 componentType: ConformanceTabComponent.componentName,
                 componentState: { cssParentClass: 'info-box-stack' },

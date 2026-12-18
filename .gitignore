@@ -26,3 +26,6 @@ app-dist
 .sol
 
 event_log.p
+
+package-lock.json
+package.json
