@@ -36,3 +36,12 @@
   flex-direction: column;
   gap: 0.35rem;
 }
+
+.rca-results {
+  margin: 0;
+  padding: 0.75rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background-color: var(--box-background-color-darker);
+}

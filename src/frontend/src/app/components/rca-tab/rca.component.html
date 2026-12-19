@@ -23,23 +23,40 @@
         class="form-select form-select-sm w-50"
         [(ngModel)]="selectedRcaMethod"
       >
-        <option value="AITIA-PM">AITIA-PM</option>
-        <option value="2">Method 2</option>
-        <option value="3">Method 3</option>
-        <option value="4">Method 4</option>
+        <option value="AITIA_PM">AITIA-PM</option>
+        <option value="ENRICHED_EVENT_LOG">Enriched Event Log</option>
+        <option value="GRANGER_CAUSALITY">Granger Causality</option>
+        <option value="STRUCTURAL_EQUATION_MODELS">
+          Structural Equation Models
+        </option>
       </select>
     </div>
 
     <div class="rca-field" *ngIf="selectedRcaMethod === '2'">
-      <label for="rca-method-2-input" class="card-title text-white"
-        >INSERT hypotheises
+      <label for="rca-method-2-input" class="card-title text-white">
+        Hypotheses (one per line)
       </label>
-      <input
+      <textarea
         id="rca-method-2-input"
-        type="text"
         class="form-control form-control-sm"
-        placeholder="Enter a value"
-      />
+        rows="3"
+        [(ngModel)]="hypothesesText"
+        placeholder="Enter one hypothesis per line"
+      ></textarea>
     </div>
+
+    <button
+      type="button"
+      class="button align-self-start"
+      [disabled]="isLoading"
+      (click)="runAnalysis()"
+    >
+      {{ isLoading ? "Running..." : "Run RCA" }}
+    </button>
+
+    <p *ngIf="errorMessage" class="text-danger mb-0">{{ errorMessage }}</p>
+    <pre *ngIf="analysisResult" class="rca-results">{{
+      analysisResult | json
+    }}</pre>
   </div>
 </div>
