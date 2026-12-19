@@ -1,17 +1,47 @@
 :host {
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
   position: absolute;
+  overflow: auto;
   background-color: var(--box-background-color);
 }
 
-.variant-performance-th {
-  font-size: medium;
-  font-weight: normal;
-  color: white;
+.rca-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--text-secondary);
 }
 
-.no-top-border {
-  border-top: none;
+.rca-header {
+  padding: 0.5rem 1rem;
+  background-color: var(--bs-dark);
+  border-bottom: 1px solid var(--line-color);
+}
+
+.rca-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: normal;
+}
+
+.rca-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.rca-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.rca-results {
+  margin: 0;
+  padding: 0.75rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background-color: var(--box-background-color-darker);
 }

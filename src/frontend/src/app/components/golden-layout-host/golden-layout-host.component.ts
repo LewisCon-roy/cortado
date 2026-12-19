@@ -41,6 +41,7 @@ import { ViewMode } from 'src/app/objects/ViewMode';
 import { VariantViewModeService } from 'src/app/services/viewModeServices/variant-view-mode.service';
 import { LpmExplorerComponent } from '../lpm-explorer/lpm-explorer.component';
 import { LpmMetricsTabComponent } from '../lpm-explorer/lpm-metrics-tab/lpm-metrics-tab.component';
+import { RCAComponent } from '../rca-tab/rca.component';
 @Component({
   selector: 'app-golden-layout-host',
   templateUrl: './golden-layout-host.component.html',
@@ -106,6 +107,11 @@ export class GoldenLayoutHostComponent implements OnDestroy {
     this.goldenLayoutComponentService.registerComponentType(
       ConformanceTabComponent.componentName,
       ConformanceTabComponent
+    );
+
+    this.goldenLayoutComponentService.registerComponentType(
+      RCAComponent.componentName,
+      RCAComponent
     );
 
     this.goldenLayoutComponentService.registerComponentType(

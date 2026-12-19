@@ -13,6 +13,7 @@ from api.routes.performance import (
     variantPerformance,
 )
 from api.routes.process_tree import discoverTree, modifyTree, treeString
+from api.routes.rca import rca
 from api.routes.variants import (
     variants,
     queryVariant,
@@ -31,6 +32,7 @@ router.include_router(configuration.router)
 
 router.include_router(main.router)
 router.include_router(treeConformance.router)
+router.include_router(rca.router)
 router.include_router(treePerformance.router)
 router.include_router(subvariantPerformance.router)
 router.include_router(variantPerformance.router)

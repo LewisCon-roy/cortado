@@ -1,43 +1,77 @@
-import {
-  AfterViewInit,
-  ChangeDetectorRef,
-  Component,
-  ElementRef,
-  Inject,
-  OnDestroy,
-  OnInit,
-  Renderer2,
-  ViewChild,
-} from '@angular/core';
-import { ComponentContainer, LogicalZIndex } from 'golden-layout';
-import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, ElementRef, Renderer2 } from '@angular/core';
+import { LogicalZIndex } from 'golden-layout';
+import { finalize } from 'rxjs/operators';
 import { LayoutChangeDirective } from 'src/app/directives/layout-change/layout-change.directive';
-import { ViewMode } from 'src/app/objects/ViewMode';
-import { VariantPerformanceService } from 'src/app/services/variant-performance.service';
-import { VariantViewModeService } from 'src/app/services/viewModeServices/variant-view-mode.service';
+import {
+  RcaAnalysisResponse,
+  RcaMethod,
+} from 'src/app/services/rootCauseAnalysisService/model';
+import { RootCauseAnalysisService } from 'src/app/services/rootCauseAnalysisService/root-cause-analysis.service';
 
 @Component({
-  selector: 'app-variant-performance',
+  selector: 'app-rca',
   templateUrl: './rca.component.html',
   styleUrls: ['./rca.component.scss'],
 })
-export class VariantPerformanceComponent
-  extends LayoutChangeDirective
-  implements OnInit, AfterViewInit, OnDestroy
-{
-  @ViewChild('colorMapTab') colorMapTab: ElementRef;
+export class RCAComponent extends LayoutChangeDirective {
+  selectedRcaMethod: RcaMethod = 'AITIA-PM';
+  hypothesesText = '';
+  analysisResult: RcaAnalysisResponse | null = null;
+  errorMessage: string | null = null;
+  isLoading = false;
 
   constructor(
-    public variantPerformanceService: VariantPerformanceService,
-    private changeDetectorRef: ChangeDetectorRef,
     renderer: Renderer2,
-    @Inject(LayoutChangeDirective.GoldenLayoutContainerInjectionToken)
-    private container: ComponentContainer,
     elRef: ElementRef,
-    private variantViewModeService: VariantViewModeService
+    private rcaService: RootCauseAnalysisService
   ) {
     super(elRef.nativeElement, renderer);
+  }
+
+  runAnalysis(): void {
+    if (this.isLoading) {
+      return;
+    }
+
+    this.isLoading = true;
+    this.analysisResult = null;
+    this.errorMessage = null;
+
+    // TODO: add splitting for differnt algorithms maybe do this in the backend
+    // current placeholder
+    const hypotheses =
+      this.selectedRcaMethod === '2'
+        ? this.hypothesesText
+            .split('\n')
+            .map((hypothesis) => hypothesis.trim())
+            .filter((hypothesis) => hypothesis.length > 0)
+        : [];
+
+    this.rcaService
+      .runAnalysis(this.selectedRcaMethod, hypotheses)
+      .pipe(finalize(() => (this.isLoading = false)))
+      .subscribe({
+        next: (result) => {
+          this.analysisResult = result;
+        },
+        error: (error: unknown) => {
+          this.errorMessage = this.getErrorMessage(error);
+        },
+      });
+  }
+
+  private getErrorMessage(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const detail = error.error?.detail;
+      return typeof detail === 'string' ? detail : error.message;
+    }
+
+    if (error instanceof Error) {
+      return error.message;
+    }
+
+    return 'RCA analysis failed.';
   }
 
   handleResponsiveChange(
@@ -53,44 +87,6 @@ export class VariantPerformanceComponent
     logicalZIndex: LogicalZIndex,
     defaultZIndex: string
   ): void {}
-
-  public performanceStats: any;
-  public title: string;
-
-  public colorScale;
-
-  private _destroy$ = new Subject();
-
-  ngOnInit(): void {
-    this.variantPerformanceService.performanceStatsForSelectedVariantElement$
-      .pipe(takeUntil(this._destroy$))
-      .subscribe((data) => {
-        if (data == undefined) {
-          this.performanceStats = null;
-          return;
-        }
-        this.performanceStats = data[0];
-        const isServiceTime: boolean = data[1];
-        this.title = 'Service Time';
-        if (!isServiceTime) {
-          this.title = 'Waiting Time';
-        }
-        this.changeDetectorRef.markForCheck();
-      });
-  }
-
-  ngAfterViewInit(): void {
-    this.variantViewModeService.viewMode$
-      .pipe(takeUntil(this._destroy$))
-      .subscribe((viewMode) => {
-        if (viewMode === ViewMode.PERFORMANCE)
-          this.colorMapTab.nativeElement.click();
-      });
-  }
-
-  ngOnDestroy(): void {
-    this._destroy$.next();
-  }
 }
 
 export namespace RCAComponent {
