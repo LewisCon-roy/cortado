@@ -1,4 +1,45 @@
-<section class="rca-content">
-  <h2>Root Cause Analysis</h2>
-  <p>RCA content will be added here.</p>
-</section>
+<ul class="nav nav-tabs bg-dark" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button
+      class="nav-link active button"
+      id="rca-selection-tab"
+      data-bs-toggle="tab"
+      data-bs-target="#rca-selection"
+      role="tab"
+      aria-controls="rca-selection"
+      aria-selected="true"
+    >
+      Root Cause Analysis
+    </button>
+  </li>
+</ul>
+
+<div class="rca-container">
+  <div class="rca-form">
+    <div class="rca-field">
+      <label for="rca-method" class="card-title text-white">RCA method</label>
+      <select
+        id="rca-method"
+        class="form-select form-select-sm w-50"
+        [(ngModel)]="selectedRcaMethod"
+      >
+        <option value="AITIA-PM">AITIA-PM</option>
+        <option value="2">Method 2</option>
+        <option value="3">Method 3</option>
+        <option value="4">Method 4</option>
+      </select>
+    </div>
+
+    <div class="rca-field" *ngIf="selectedRcaMethod === '2'">
+      <label for="rca-method-2-input" class="card-title text-white"
+        >INSERT hypotheises
+      </label>
+      <input
+        id="rca-method-2-input"
+        type="text"
+        class="form-control form-control-sm"
+        placeholder="Enter a value"
+      />
+    </div>
+  </div>
+</div>

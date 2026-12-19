@@ -8,6 +8,8 @@ import { LayoutChangeDirective } from 'src/app/directives/layout-change/layout-c
   styleUrls: ['./rca.component.scss'],
 })
 export class RCAComponent extends LayoutChangeDirective {
+  selectedRcaMethod = 'AITIA-PM';
+
   constructor(renderer: Renderer2, elRef: ElementRef) {
     super(elRef.nativeElement, renderer);
   }
