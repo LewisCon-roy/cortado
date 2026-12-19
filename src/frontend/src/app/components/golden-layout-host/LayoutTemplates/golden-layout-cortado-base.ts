@@ -13,11 +13,9 @@ import { ActivityOverviewComponent } from '../../activity-overview/activity-over
 import { ModelPerformanceComponent } from '../../performance/performance.component';
 import { VariantPerformanceComponent } from '../../variant-performance/variant-performance.component';
 import { ConformanceTabComponent } from '../../conformance-tab/conformance-tab.component';
-// TODO add Root cause analysis component
-// import { RCAComponent } from '../../rca-tab/rca.component';
+import { RCAComponent } from '../../rca-tab/rca.component';
 import { LpmMetricsTabComponent } from '../../lpm-explorer/lpm-metrics-tab/lpm-metrics-tab.component';
 import { environment } from '../../../../environments/environment';
-import { RCAComponent } from '../../rca-tab/rca.component';
 
 let addLpmFeatures = environment.showLpms;
 

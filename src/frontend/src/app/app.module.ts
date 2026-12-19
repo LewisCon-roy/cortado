@@ -110,6 +110,7 @@ import { VariantVisualisationComponent } from './components/variant-explorer/var
 import { LogExporterDialogComponent } from './components/log-exporter-dialog/log-exporter-dialog/log-exporter-dialog.component';
 import { EnumToArrayPipe } from './pipes/enum-to-array.pipe';
 import { QueryLogicTreeComponent } from './components/query-logic-tree/query-logic-tree.component';
+import { RCAComponent } from './components/rca-tab/rca.component';
 
 @NgModule({
   declarations: [
@@ -201,6 +202,7 @@ import { QueryLogicTreeComponent } from './components/query-logic-tree/query-log
     VariantVisualisationComponent,
     LogExporterDialogComponent,
     EnumToArrayPipe,
+    RCAComponent,
   ],
   imports: [
     BrowserModule,

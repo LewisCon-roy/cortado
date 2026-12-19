@@ -1,17 +1,9 @@
 :host {
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
   position: absolute;
+  overflow: auto;
   background-color: var(--box-background-color);
 }
 
-.rca-th {
-  font-size: medium;
-  font-weight: normal;
-  color: white;
-}
-
-.no-top-border {
-  border-top: none;
+.rca-content {
+  padding: 1rem;
 }
