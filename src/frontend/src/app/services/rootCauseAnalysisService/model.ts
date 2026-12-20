@@ -1,6 +1,10 @@
 import { InfixType } from 'src/app/objects/Variants/infix_selection';
 
-export type RcaMethod = 'AITIA-PM' | '2' | '3' | '4';
+export type RcaMethod =
+  | 'AITIA-PM'
+  | 'GRANGER_CAUSALITY'
+  | 'ENRICHED_EVENT_LOG'
+  | 'STRUCTURAL_EQUATION_MODELS';
 
 export interface RcaVariant {
   variant: unknown;

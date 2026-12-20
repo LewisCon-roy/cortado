@@ -41,7 +41,7 @@ export class RCAComponent extends LayoutChangeDirective {
     // TODO: add splitting for differnt algorithms maybe do this in the backend
     // current placeholder
     const hypotheses =
-      this.selectedRcaMethod === '2'
+      this.selectedRcaMethod === 'GRANGER_CAUSALITY'
         ? this.hypothesesText
             .split('\n')
             .map((hypothesis) => hypothesis.trim())
