@@ -7,12 +7,16 @@ import numpy as np
 import tqdm
 import copy
 
+
 class Inference:
 
-    def __init__(self, file_path, pb) -> None:
-        self.source = pd.read_csv(file_path)
+    def __init__(self, source, pb, total_traces=None) -> None:
+        self.source = (
+            source.copy() if isinstance(source, pd.DataFrame) else pd.read_csv(source)
+        )
         self.pb = pb
-        
+        self.total_traces = total_traces
+
         self.dict_by_obs = {}
         self.alphabet = []
         self.events = 0
@@ -29,9 +33,15 @@ class Inference:
         Read time series data from file and get *dict_by_obs*, and *alphabet*.
         """
         self.events = len(self.source.index)
-        self.traces = len(self.source['case:concept:name'].unique())
+        self.traces = (
+            self.total_traces
+            if self.total_traces is not None
+            else len(self.source["case:concept:name"].unique())
+        )
 
-        for index, row in self.generate_iterator(self.source.iterrows(), "Processing time series data"):
+        for index, row in self.generate_iterator(
+            self.source.iterrows(), "Processing time series data"
+        ):
             case, obs, t = row
 
             # Populate dict_by_obs
@@ -49,9 +59,9 @@ class Inference:
             # Overview of all different observations made (states)
             if obs not in self.alphabet:
                 self.alphabet.append(str(obs))
-            
+
             # Set max time
-            self.max_time = self.source.iloc[-1,2]
+            self.max_time = self.source.iloc[-1, 2]
 
     def generate_hypotheses_for_effects(self, causes, effects) -> None:
         """
@@ -62,13 +72,17 @@ class Inference:
             causes:     a variable or set of variables
             effects:   a list of possible effects
         """
-        self.hypotheses = [(cause, effect) for effect in effects for cause in causes if cause != effect]
+        self.hypotheses = [
+            (cause, effect) for effect in effects for cause in causes if cause != effect
+        ]
 
     def test_for_prima_facie(self) -> None:
         """
         For a hypothesis of form (c,e), test whether c is a potential cause of e.
         """
-        for hypothesis in self.generate_iterator(self.hypotheses, "Testing for prima facie conditions"):
+        for hypothesis in self.generate_iterator(
+            self.hypotheses, "Testing for prima facie conditions"
+        ):
             cause, effect = hypothesis
 
             c_and_e, c_trues, e_trues = self.test_cause_effect_pair(cause, effect)
@@ -85,25 +99,27 @@ class Inference:
         Get the amount of traces where the cause occurred, the effect occurred and where the cause occurred before the effect
         """
 
-        subset = copy.deepcopy(self.source[self.source['observation'].isin([cause, effect])])
+        subset = copy.deepcopy(
+            self.source[self.source["observation"].isin([cause, effect])]
+        )
 
-        c_traces = subset[subset['observation'] == cause]['case:concept:name'].unique()
-        e_traces = subset[subset['observation'] == effect]['case:concept:name'].unique()
+        c_traces = subset[subset["observation"] == cause]["case:concept:name"].unique()
+        e_traces = subset[subset["observation"] == effect]["case:concept:name"].unique()
         c_e_cases = set(c_traces).intersection(e_traces)
 
         c_before_e = 0
 
         for case in c_e_cases:
-            trace = subset[subset['case:concept:name'] == case]
-            obs_values = trace['observation'].values
-            time_values = trace['time:timestamp'].values
+            trace = subset[subset["case:concept:name"] == case]
+            obs_values = trace["observation"].values
+            time_values = trace["time:timestamp"].values
             if effect in obs_values:
                 c_times = time_values[obs_values == cause]
                 e_times = time_values[obs_values == effect]
                 if np.min(c_times) <= np.max(e_times):
                     c_before_e += 1
 
-        return(c_before_e, len(c_traces), len(e_traces))
+        return (c_before_e, len(c_traces), len(e_traces))
 
     def is_prima_facie(self, c_and_e, c_trues, e_trues) -> bool:
         """
@@ -115,25 +131,33 @@ class Inference:
             e_trues:     number of traces containing e
         """
         if c_trues == 0:
-            return(False)
-        
-        return (c_and_e / c_trues > e_trues / self.traces)
+            return False
 
-    def calculate_average_epsilons(self, target_file) -> None:
+        return c_and_e / c_trues > e_trues / self.traces
+
+    def calculate_average_epsilons(self, target_file=None) -> list:
         """
-        Get the epsilon values for all relationships
+        Get the epsilon values for all relationships and optionally write them to CSV.
 
         Parameters:
-            target_file: the output file to write results to.
+            target_file: optional CSV path for the results.
         """
-        with open(target_file, mode='w') as f:
-            f.write(f"cause,effect,epsilon")
+        results = []
+        for effect in self.prima_facie:
+            for cause in self.generate_iterator(
+                self.prima_facie[effect], desc="Calculating Epsilon values"
+            ):
+                epsilon_avg = self.get_epsilon_average(effect, cause)
+                results.append(
+                    {"cause": cause, "effect": effect, "epsilon": epsilon_avg}
+                )
 
-            for effect in self.prima_facie:
-                for cause in self.generate_iterator(self.prima_facie[effect], desc = "Calculating Epsilon values"):
-                    epsilon_avg = self.get_epsilon_average(effect, cause)
-                    f.write("\n")
-                    f.write(f"{cause},{effect},{epsilon_avg}")
+        if target_file is not None:
+            pd.DataFrame(results, columns=["cause", "effect", "epsilon"]).to_csv(
+                target_file, index=False
+            )
+
+        return results
 
     def get_epsilon_average(self, effect, cause) -> float:
         """
@@ -151,8 +175,8 @@ class Inference:
                 # Sum epsilon_x for the other causes
                 eps_x += self.calculate_probability_differences(effect, cause, x)
 
-            return(eps_x / len(other_causes))
-        
+            return eps_x / len(other_causes)
+
         return None
 
     def calculate_probability_differences(self, effect, cause, x) -> float:
@@ -166,13 +190,15 @@ class Inference:
         not_c_and_x_and_e = 0
 
         # Because every counter requires x in the trace, only iterate over cases in which x is present.
-        subset = copy.deepcopy(self.source[self.source['observation'].isin([cause, effect, x])])
-        x_cases = subset[subset['observation'] == x]['case:concept:name'].unique()
+        subset = copy.deepcopy(
+            self.source[self.source["observation"].isin([cause, effect, x])]
+        )
+        x_cases = subset[subset["observation"] == x]["case:concept:name"].unique()
 
         for case in x_cases:
-            trace = subset[subset['case:concept:name'] == case]
-            obs_values = trace['observation'].values
-            time_values = trace['time:timestamp'].values
+            trace = subset[subset["case:concept:name"] == case]
+            obs_values = trace["observation"].values
+            time_values = trace["time:timestamp"].values
 
             # counts for c and x
             if np.any(obs_values == cause) and np.any(obs_values == x):
@@ -182,7 +208,9 @@ class Inference:
                     x_times = time_values[obs_values == x]
                     e_times = time_values[obs_values == effect]
 
-                    if np.min(c_times) <= np.max(e_times) and np.min(x_times) <= np.max(e_times):
+                    if np.min(c_times) <= np.max(e_times) and np.min(x_times) <= np.max(
+                        e_times
+                    ):
                         c_and_x_and_e += 1
 
             # counts for not c only x
@@ -200,20 +228,20 @@ class Inference:
         if c_and_x == 0 or not_c_and_x == 0:
             return 0
         else:
-            return(c_and_x_and_e / c_and_x - not_c_and_x_and_e / not_c_and_x)
+            return c_and_x_and_e / c_and_x - not_c_and_x_and_e / not_c_and_x
 
     #########
     # Other #
     #########
 
-    def generate_iterator(self, iter, desc = None):
+    def generate_iterator(self, iter, desc=None):
         """
         Displays a progress bar with description if set in the initialisation of the instance.
         """
         if not self.pb:
             return iter
         else:
-            return tqdm.tqdm(iter,  desc = desc)
+            return tqdm.tqdm(iter, desc=desc)
 
     @staticmethod
     def get_ands(c_trues, x_trues, window) -> list:
@@ -225,7 +253,7 @@ class Inference:
             c_trues: timepoints where c is true containing lists of cases observed at that point.
             x_trues: timepoints where x is true containing lists of cases observed at that point.
             window (r,s): the start and end times of the time window.
-        
+
         Returns:
             List of tuples describing time window overlaps between c and x taking into account the case notion.
         """
@@ -236,7 +264,9 @@ class Inference:
         for t in c_trues:
             c_cases = c_trues[t]
             window1 = (t + r, t + s)
-            x_candidates = [key for key in x_trues if key >= t - range and key <= t + range]
+            x_candidates = [
+                key for key in x_trues if key >= t - range and key <= t + range
+            ]
             for cand in x_candidates:
                 x_cases = x_trues[cand]
                 intersection = [c for c in c_cases if c in x_cases]
@@ -244,8 +274,8 @@ class Inference:
                 overlap = Inference.get_overlap(window1, window2)
                 if overlap != None and len(intersection) != 0:
                     and_list.append((overlap, intersection))
-        
-        return(and_list)
+
+        return and_list
 
     @staticmethod
     def get_nots(c_trues, x_trues, window) -> list:
@@ -265,7 +295,9 @@ class Inference:
         for t in c_trues:
             c_cases = c_trues[t]
             window1 = (t + r, t + s)
-            x_candidates = [key for key in x_trues if key >= t - range and key <= t + range]
+            x_candidates = [
+                key for key in x_trues if key >= t - range and key <= t + range
+            ]
             for cand in x_candidates:
                 x_cases = x_trues[cand]
                 intersection = [c for c in c_cases if c in x_cases]
@@ -273,12 +305,12 @@ class Inference:
 
                 if len(intersection) == 0:
                     not_list.append((window2, intersection))
-                
+
                 only_x = Inference.get_only_x(window1, window2)
                 if only_x != None:
                     not_list.append((only_x, intersection))
-        
-        return(not_list)
+
+        return not_list
 
     @staticmethod
     def count_effect(e_trues, windows) -> int:
@@ -301,8 +333,8 @@ class Inference:
                 if e >= ws and e <= we and len(inter) != 0:
                     res += 1
                     break
-        
-        return(res)
+
+        return res
 
     @staticmethod
     def get_overlap(window1, window2) -> Tuple[float, float]:
@@ -316,12 +348,12 @@ class Inference:
         if p < r:
             r, s = window2
             p, q = window1
-        
+
         # if window 1 ends before window 2 starts, then there is no overlap
         if s < p:
-            return(None)
+            return None
         else:
-            return((p, s))
+            return (p, s)
 
     @staticmethod
     def get_only_x(window_c, window_x) -> Tuple[float, float]:
@@ -333,10 +365,10 @@ class Inference:
 
         # if c happens before x, get the latter part starting when c ends
         if r < p:
-            return((s, q))
+            return (s, q)
         # when x starts first, get the first part until c starts
         elif p < r:
-            return((p, r))
+            return (p, r)
         # when both windows are the same, return None
         else:
-            return(None)
+            return None

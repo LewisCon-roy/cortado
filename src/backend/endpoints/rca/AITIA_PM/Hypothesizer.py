@@ -11,8 +11,9 @@ from tqdm import tqdm
 
 import pm4py
 
+
 class Hypothesizer:
-    def __init__(self, filepath: str) -> None:
+    def __init__(self, filepath: str | pd.DataFrame) -> None:
         self.activities: bool = False
         self.resources: bool = False
         self.idling: bool = False
@@ -20,7 +21,8 @@ class Hypothesizer:
 
         self.combinefactors: bool = False
 
-        self.filepath = filepath
+        self.filepath = filepath if isinstance(filepath, str) else None
+        self._data = filepath.copy() if isinstance(filepath, pd.DataFrame) else None
         self.data: pd.DataFrame = None
         self.data_prepped: bool = False
         self.time_unit = None
@@ -28,55 +30,70 @@ class Hypothesizer:
             columns=["case:concept:name", "observation", "time:timestamp"]
         )
 
+    @staticmethod
+    def _append_rows(frame: pd.DataFrame, rows: pd.DataFrame) -> pd.DataFrame:
+        return pd.concat([frame, rows], ignore_index=True)
+
     def prepare_event_log(
         self, time_unit: Literal["seconds", "minutes", "hours"], sample=None
     ):
         # Only XES or CSV is accepted
-        accepted_ext = {".xes", ".xes.gz", ".csv"}
-        if ".xes.gz" in self.filepath:
-            ext = ".xes.gz"
-        else:
-            filename, ext = os.path.splitext(os.path.basename(self.filepath))
-            del filename
-        data = None
-
-        if str.lower(ext) not in accepted_ext:
-            raise ValueError(
-                f"The algorithm only accepts files with {accepted_ext} extensions. You passed a {ext} file."
-            )
-
         VALID_TIME_UNITS = {"seconds", "minutes", "hours"}
         if str.lower(time_unit) not in VALID_TIME_UNITS:
             raise ValueError(
                 f"prepare_event_log: time_unit must be one of {VALID_TIME_UNITS}"
             )
 
-        # Define factor for time unit conversion
         time_factor = (
             1 if time_unit == "seconds" else 60 if time_unit == "minutes" else 3600
         )
         self.time_unit = str.lower(time_unit)
 
-        if str.lower(ext) == ".csv":
-            data = pd.read_csv(self.filepath)
-            # We assume names are already correct and the time is expressed in units starting at 0.
-
+        if self._data is not None:
+            data = self._data
         else:
-            # When the file is an XES event log, we need to convert it to a compatible Data Frame
-            data = pm4py.read_xes(self.filepath)
-            if sample != None:
-                data = pm4py.objects.log.util.sampling.sample_log(data, sample)
-            data = pm4py.convert_to_dataframe(data)
-            data = data.sort_values("time:timestamp", ascending=True)
+            accepted_ext = {".xes", ".xes.gz", ".csv"}
+            if ".xes.gz" in self.filepath:
+                ext = ".xes.gz"
+            else:
+                _, ext = os.path.splitext(os.path.basename(self.filepath))
 
-            # Calculate the time units (in minutes)
-            data["time:timestamp"] = data["time:timestamp"].apply(
-                lambda x: x.timestamp() / time_factor
+            if str.lower(ext) not in accepted_ext:
+                raise ValueError(
+                    f"The algorithm only accepts files with {accepted_ext} extensions. You passed a {ext} file."
+                )
+
+            if str.lower(ext) == ".csv":
+                data = pd.read_csv(self.filepath)
+            else:
+                data = pm4py.read_xes(self.filepath)
+                if sample is not None:
+                    data = pm4py.objects.log.util.sampling.sample_log(data, sample)
+                data = pm4py.convert_to_dataframe(data)
+
+        required_columns = {"case:concept:name", "concept:name", "time:timestamp"}
+        missing_columns = required_columns.difference(data.columns)
+        if missing_columns:
+            raise ValueError(
+                f"Event data is missing required columns: {sorted(missing_columns)}."
             )
-            mintime = data["time:timestamp"].min()
-            data["time:timestamp"] = data["time:timestamp"].apply(lambda x: x - mintime)
 
-        self.data = data.reset_index(drop=True)
+        data = data.copy()
+        timestamps = data["time:timestamp"]
+        if pd.api.types.is_datetime64_any_dtype(timestamps):
+            timestamps = (timestamps - timestamps.min()).dt.total_seconds()
+        else:
+            try:
+                timestamps = pd.to_numeric(timestamps, errors="raise")
+            except (TypeError, ValueError):
+                timestamps = pd.to_datetime(timestamps, utc=True, errors="raise")
+                timestamps = (timestamps - timestamps.min()).dt.total_seconds()
+            else:
+                timestamps = timestamps - timestamps.min()
+        data["time:timestamp"] = timestamps / time_factor
+        self.data = data.sort_values("time:timestamp", ascending=True).reset_index(
+            drop=True
+        )
         self.data_prepped = True
         print("Event log loaded.")
 
@@ -92,6 +109,38 @@ class Hypothesizer:
         self.resources = resources
         self.attributes = attributes
 
+        requested_columns = []
+        if activities:
+            requested_columns.append("concept:name")
+        if resources:
+            requested_columns.append("org:resource")
+        if isinstance(attributes, set):
+            requested_columns.extend(attributes)
+        elif isinstance(attributes, str):
+            requested_columns.append(attributes)
+        if not requested_columns:
+            raise ValueError("Select at least one observation source.")
+        missing_columns = [
+            column for column in requested_columns if column not in self.data.columns
+        ]
+        if missing_columns:
+            activity_names = set(self.data["concept:name"].astype(str))
+            matching_activity_names = [
+                column
+                for column in missing_columns
+                if isinstance(column, str) and column in activity_names
+            ]
+            if matching_activity_names:
+                raise ValueError(
+                    f"{matching_activity_names} are activity labels, not event-data columns. "
+                    "To observe a specific activity, use "
+                    "observe_exists_single_value with attribute='concept:name' "
+                    "and value set to the activity label."
+                )
+            raise ValueError(
+                f"Requested observation columns are missing from the event data: {missing_columns}."
+            )
+
         search_attributes = {
             "concept:name": self.activities,
             "org:resource": self.resources,
@@ -104,6 +153,8 @@ class Hypothesizer:
             search_attributes[attributes] = True
 
         search_attributes = {k: v for k, v in search_attributes.items() if v == True}
+        if not search_attributes:
+            raise ValueError("Select at least one observation source.")
 
         data = copy.deepcopy(self.data)
         # Add data column for the observations, based on the attributes set above
@@ -112,15 +163,15 @@ class Hypothesizer:
         ):
             if val and col != None:
                 if "observation" not in data.columns:
-                    data = data.assign(observation=self.data[col])
+                    data = data.assign(observation=self.data[col].astype(str))
                 else:
-                    data["observation"] = data[["observation", col]].agg(
-                        " - ".join, axis=1
+                    data["observation"] = (
+                        data[["observation", col]].astype(str).agg(" - ".join, axis=1)
                     )
 
-        self.observations = self.observations.append(
+        self.observations = self._append_rows(
+            self.observations,
             data[["case:concept:name", "observation", "time:timestamp"]],
-            ignore_index=True,
         )
 
         self.arrange_observations()
@@ -180,7 +231,7 @@ class Hypothesizer:
                             "time:timestamp": [case_start_time + by_time],
                         }
                     )
-                    aggregates = aggregates.append(temp, ignore_index=True)
+                    aggregates = self._append_rows(aggregates, temp)
 
                 # Also add the observation if the value is observed but (the first occurence happened) after the time threshold
                 if value in subset[[attribute_name]].values:
@@ -200,7 +251,7 @@ class Hypothesizer:
                                 "time:timestamp": [case_start_time + by_time],
                             }
                         )
-                        aggregates = aggregates.append(temp, ignore_index=True)
+                        aggregates = self._append_rows(aggregates, temp)
 
             else:
                 if value not in subset[[attribute_name]].values:
@@ -211,11 +262,11 @@ class Hypothesizer:
                             "time:timestamp": [case_start_time],
                         }
                     )
-                    aggregates = aggregates.append(temp, ignore_index=True)
+                    aggregates = self._append_rows(aggregates, temp)
 
         if len(aggregates.index) > 0:
             # Add aggregates to the observations dataframe
-            self.observations = self.observations.append(aggregates, ignore_index=True)
+            self.observations = self._append_rows(self.observations, aggregates)
 
         self.arrange_observations()
         # print(f"Observations based on NOT EXISTS for attribute {attribute_name} with value {value} added.")
@@ -264,13 +315,13 @@ class Hypothesizer:
                             "time:timestamp": [time],
                         }
                     )
-                    aggregates = aggregates.append(temp)
+                    aggregates = self._append_rows(aggregates, temp)
                     for key in counters:
                         counters[key] -= 1
 
         if len(aggregates.index) > 0:
             # Add aggregates to the observations dataframe
-            self.observations = self.observations.append(aggregates, ignore_index=True)
+            self.observations = self._append_rows(self.observations, aggregates)
 
         self.arrange_observations()
 
@@ -310,11 +361,11 @@ class Hypothesizer:
             )
             subset = subset.rename(columns={attribute: "observation"})
 
-            aggregates = aggregates.append(subset)
+            aggregates = self._append_rows(aggregates, subset)
 
         if len(aggregates.index) > 0:
             # Add aggregates to the observations dataframe
-            self.observations = self.observations.append(aggregates, ignore_index=True)
+            self.observations = self._append_rows(self.observations, aggregates)
 
         self.arrange_observations()
 
@@ -334,6 +385,13 @@ class Hypothesizer:
         if self.data_prepped == False:
             raise RuntimeError(
                 f"Before the search space can be defined, one must call the 'prepare_event_log()' function."
+            )
+
+        if not isinstance(activities, (list, tuple)) or len(activities) != 2:
+            raise ValueError("Exactly two activities are required.")
+        if "org:resource" not in self.data.columns:
+            raise ValueError(
+                "Activity/resource observations require the 'org:resource' column."
             )
 
         aggregates = pd.DataFrame(
@@ -357,24 +415,29 @@ class Hypothesizer:
             )
             subset = subset[subset["concept:name"].isin(activities)]
             subset = subset.reset_index(drop=True)
+            if subset.empty:
+                continue
 
-            subset["concat"] = subset.apply(
-                lambda row: row["concept:name"] + " by " + row["org:resource"], axis=1
+            subset["concat"] = (
+                subset["concept:name"].astype(str)
+                + " by "
+                + subset["org:resource"].astype(str)
             )
             obs = subset["concat"].str.cat(sep=" - ")
-            aggregates = aggregates.append(
+            aggregates = self._append_rows(
+                aggregates,
                 pd.DataFrame(
                     {
                         "case:concept:name": [case],
                         "observation": [obs],
                         "time:timestamp": [max(subset["time:timestamp"])],
                     }
-                )
+                ),
             )
 
         if len(aggregates.index) > 0:
             # Add aggregates to the observations dataframe
-            self.observations = self.observations.append(aggregates, ignore_index=True)
+            self.observations = self._append_rows(self.observations, aggregates)
 
     def observe_directly_follows(
         self, activity1: str, activity2: str, negate: bool = False
@@ -412,7 +475,8 @@ class Hypothesizer:
             for i in range(len(subset.index) - 1):
                 if subset["concept:name"][i] == activity1:
                     if subset["concept:name"][i + 1] == activity2 and not negate:
-                        aggregates = aggregates.append(
+                        aggregates = self._append_rows(
+                            aggregates,
                             pd.DataFrame(
                                 {
                                     "case:concept:name": [case],
@@ -421,10 +485,11 @@ class Hypothesizer:
                                     ],
                                     "time:timestamp": [subset["time:timestamp"][i + 1]],
                                 }
-                            )
+                            ),
                         )
                     if negate and subset["concept:name"][i + 1] != activity2:
-                        aggregates = aggregates.append(
+                        aggregates = self._append_rows(
+                            aggregates,
                             pd.DataFrame(
                                 {
                                     "case:concept:name": [case],
@@ -435,12 +500,12 @@ class Hypothesizer:
                                     ],
                                     "time:timestamp": [subset["time:timestamp"][i + 1]],
                                 }
-                            )
+                            ),
                         )
 
         if len(aggregates.index) > 0:
             # Add aggregates to the observations dataframe
-            self.observations = self.observations.append(aggregates, ignore_index=True)
+            self.observations = self._append_rows(self.observations, aggregates)
 
         self.arrange_observations()
         # print(f"Observations based on DIRECTLY FOLLOWS for activities {activity1} followed by {activity2} added with negate = {negate}.")
@@ -492,7 +557,8 @@ class Hypothesizer:
                             and subset["time:timestamp"][j] <= ref_time + margin
                             and not negative
                         ):
-                            aggregates = aggregates.append(
+                            aggregates = self._append_rows(
+                                aggregates,
                                 pd.DataFrame(
                                     {
                                         "case:concept:name": [case],
@@ -501,7 +567,7 @@ class Hypothesizer:
                                         ],
                                         "time:timestamp": [subset["time:timestamp"][j]],
                                     }
-                                )
+                                ),
                             )
                             break
                         if (
@@ -509,7 +575,8 @@ class Hypothesizer:
                             and subset["time:timestamp"][j] >= ref_time + margin
                             and negative
                         ):
-                            aggregates = aggregates.append(
+                            aggregates = self._append_rows(
+                                aggregates,
                                 pd.DataFrame(
                                     {
                                         "case:concept:name": [case],
@@ -518,13 +585,13 @@ class Hypothesizer:
                                         ],
                                         "time:timestamp": [subset["time:timestamp"][j]],
                                     }
-                                )
+                                ),
                             )
                             break
 
         if len(aggregates.index) > 0:
             # Add aggregates to the observations dataframe
-            self.observations = self.observations.append(aggregates, ignore_index=True)
+            self.observations = self._append_rows(self.observations, aggregates)
 
         self.arrange_observations()
         # print(f"Observations based on FOLLOWS WITHIN for activities {activity1} followed by {activity2} with margin = {margin}.")
@@ -575,7 +642,7 @@ class Hypothesizer:
         aggregates = aggregates.rename(columns={"time": "time:timestamp"})
 
         # Add artificial events to the data
-        self.observations = self.observations.append(aggregates, ignore_index=True)
+        self.observations = self._append_rows(self.observations, aggregates)
         self.arrange_observations()
 
         print("Effect by delay artificially added.")
@@ -605,8 +672,7 @@ class Hypothesizer:
         subset = subset.reset_index(drop=True)
 
         # Add events to the data
-        # self.observations = self.observations.append(data[["case:concept:name", "observation", "time:timestamp"]], ignore_index=True)
-        self.observations = self.observations.append(subset, ignore_index=True)
+        self.observations = self._append_rows(self.observations, subset)
         self.arrange_observations()
 
         print(f"Single {attribute} value observations {value} added.")

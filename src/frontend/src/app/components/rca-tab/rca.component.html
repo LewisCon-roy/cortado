@@ -32,6 +32,73 @@
       </select>
     </div>
 
+    <div class="rca-field" *ngIf="selectedRcaMethod === 'AITIA_PM'">
+      <span class="card-title text-white">AITIA-PM hypotheses</span>
+      <div
+        class="rca-parameter-row"
+        *ngFor="let hypothesis of aitiaHypotheses; let index = index"
+      >
+        <div class="rca-hypothesis-editor">
+          <select
+            class="form-select form-select-sm"
+            [attr.aria-label]="'AITIA-PM hypothesis type ' + (index + 1)"
+            [(ngModel)]="hypothesis.type"
+            (ngModelChange)="setAitiaHypothesisType(hypothesis, $event)"
+          >
+            <option
+              *ngFor="let option of aitiaHypothesisOptions"
+              [value]="option.type"
+              [disabled]="!option.available"
+            >
+              {{ option.label
+              }}{{ option.available ? "" : " (not implemented)" }}
+            </option>
+          </select>
+          <small>{{
+            getAitiaHypothesisDefinition(hypothesis.type).description
+          }}</small>
+          <textarea
+            class="form-control form-control-sm"
+            rows="4"
+            [attr.aria-label]="'JSON arguments for hypothesis ' + (index + 1)"
+            [(ngModel)]="hypothesis.argumentsJson"
+            placeholder="Arguments as a JSON object"
+          ></textarea>
+        </div>
+        <button
+          type="button"
+          class="button"
+          [attr.aria-label]="'Remove hypothesis ' + (index + 1)"
+          (click)="removeAitiaHypothesis(index)"
+        >
+          Remove
+        </button>
+      </div>
+      <button
+        type="button"
+        class="button align-self-start"
+        (click)="addAitiaHypothesis()"
+      >
+        Add hypothesis
+      </button>
+      <label for="rca-aitia-effects-input" class="card-title text-white">
+        Effects
+      </label>
+      <textarea
+        id="rca-aitia-effects-input"
+        class="form-control form-control-sm"
+        rows="2"
+        [(ngModel)]="effectsText"
+        placeholder="Enter one effect per line"
+      ></textarea>
+      <small>
+        Each entry is sent as a parameter whose name is the selected
+        <code>observe_*</code> function and whose JSON value contains its
+        arguments. Use JSON arrays for set, list, and tuple arguments. Time
+        values use hours.
+      </small>
+    </div>
+
     <div class="rca-field" *ngIf="selectedRcaMethod === 'GRANGER_CAUSALITY'">
       <label for="rca-method-2-input" class="card-title text-white">
         Hypotheses (one per line)
@@ -44,6 +111,51 @@
         placeholder="Enter one hypothesis per line"
       ></textarea>
     </div>
+
+    <div class="rca-field" *ngIf="selectedRcaMethod !== 'AITIA_PM'">
+      <span class="card-title text-white">Method parameters</span>
+      <div
+        class="rca-parameter-row"
+        *ngFor="let parameter of methodParameters; let index = index"
+      >
+        <input
+          class="form-control form-control-sm"
+          type="text"
+          [attr.aria-label]="'Parameter name ' + (index + 1)"
+          [(ngModel)]="parameter.name"
+          placeholder="Parameter name"
+        />
+        <textarea
+          class="form-control form-control-sm"
+          rows="1"
+          [attr.aria-label]="'JSON value for parameter ' + (index + 1)"
+          [(ngModel)]="parameter.valueJson"
+          placeholder='JSON value, e.g. 10, true, "text", [1, 2]'
+        ></textarea>
+        <button
+          type="button"
+          class="button"
+          [attr.aria-label]="'Remove parameter ' + (index + 1)"
+          (click)="removeParameter(index)"
+        >
+          Remove
+        </button>
+      </div>
+      <button
+        type="button"
+        class="button align-self-start"
+        (click)="addParameter()"
+      >
+        Add parameter
+      </button>
+      <small>
+        Values must be valid JSON. Each method has its own parameter list.
+      </small>
+    </div>
+
+    <p *ngIf="parameterErrorMessage" class="text-danger mb-0">
+      {{ parameterErrorMessage }}
+    </p>
 
     <button
       type="button"
